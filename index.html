@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ôn Tập Pha Chế</title>
+    <style>
+        :root {
+            --primary: #6F4E37; /* Màu cà phê */
+            --secondary: #f4e1d2;
+            --accent: #e74c3c;
+            --text: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .card-container {
+            perspective: 1000px;
+            width: 100%;
+            max-width: 400px;
+            height: 300px;
+            cursor: pointer;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border-radius: 15px;
+        }
+
+        .card.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 15px;
+            padding: 20px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .card-front {
+            background-color: white;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+
+        .card-back {
+            background-color: var(--primary);
+            color: white;
+            transform: rotateY(180deg);
+            overflow-y: auto; /* Cho phép cuộn nếu nội dung dài */
+        }
+
+        h2 { margin: 0; font-size: 2rem; }
+        p { font-size: 1.1rem; line-height: 1.5; }
+        
+        /* Highlight số lượng để dễ nhớ */
+        .qty { color: #ffd700; font-weight: bold; }
+
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        button {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:active { opacity: 0.8; }
+        .btn-next { background-color: var(--primary); color: white; }
+        .btn-random { background-color: var(--accent); color: white; }
+        
+        .counter { margin-top: 10px; color: #666; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Học Pha Chế ☕</h1>
+        <div class="counter">Món thứ: <span id="current-index">1</span> / <span id="total"></span></div>
+    </div>
+
+    <div class="card-container" onclick="flipCard()">
+        <div class="card" id="flashcard">
+            <div class="card-face card-front">
+                <h2 id="drink-name">Tên Món</h2>
+                <p style="font-size: 0.9rem; margin-top: 10px; color: #888;">(Chạm để xem công thức)</p>
+            </div>
+            <div class="card-face card-back">
+                <p id="drink-recipe">Công thức ở đây</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-random" onclick="randomCard()">🔀 Ngẫu nhiên</button>
+        <button class="btn-next" onclick="nextCard()">Tiếp theo ➡️</button>
+    </div>
+
+    <script>
+        // Dữ liệu đã được chuẩn hóa từ yêu cầu của bạn
+        const recipes = [
+            { name: "Cà phê đá", recipe: "45ml N1 + 1/2 muỗng đường" },
+            { name: "Cà phê sữa", recipe: "45ml N2 + 30ml sữa đặc" },
+            { name: "Cà phê muối", recipe: "30ml N1 + 20ml sữa đặc + 30ml rich + 20ml sữa tươi + 1 ít muối" },
+            { name: "Cam vắt", recipe: "3 trái cam + 30ml đường" },
+            { name: "Soda", recipe: "20ml siro + 10ml đường + 10ml chanh + 7up" },
+            { name: "Bạc xỉu sương sáo", recipe: "40ml đặc + 80 ml sữa tươi + 30ml N2 + 5 cục sương sáo" },
+            { name: "Cacao sữa đá", recipe: "40ml đặc + 20ml tươi + 30ml sôi + 1 muỗng cacao" },
+            { name: "Trà đường / Trà lai", recipe: "150ml trà cốt + 40ml đường<br>(Trà lai thêm 15ml cf N2)" },
+            { name: "Trà lipton", recipe: "100ml trà + 40ml đường + 10ml tắc" },
+            { name: "Sữa tươi trân châu đường đen", recipe: "40ml đường đen + 1 vá lưng trân châu đen + 120ml sữa tươi" },
+            { name: "Yaua trái cây", recipe: "1 hủ sữa chua + 10ml đặc + 10ml tươi + 30ml mứt (KHÔNG TẮC)" },
+            { name: "Yaua đá", recipe: "1 hủ sữa chua + 20ml đặc + 20ml tươi + nửa muỗng tắc" },
+            { name: "Sinh tố Dâu", recipe: "Tuỳ dâu lớn nhỏ + 50ml sữa đặc + 20ml sữa tươi + 10ml đường + 1 muỗng bột grap" },
+            { name: "Sinh tố Bơ", recipe: "120gr bơ + 50ml sữa đặc + 20ml sữa tươi" },
+            { name: "Yaua đác rim", recipe: "1 hủ sữa chua + 20 ml sữa đặc + 20ml sữa tươi + 5ml tắc + 8 hạt đác" },
+            { name: "Sữa tươi triple cheese", recipe: "100ml sữa tươi + 20ml sữa đặc + 40ml phô mai cam + 3 viên cheese ball + 40ml machiato" },
+            { name: "Trà dưa lưới", recipe: "150ml trà + 40ml nước ngâm + 20ml siro + 20ml mứt + 5ml tắc + 1/2 vá dưa lưới + 1 vá lưng 3Q" },
+            { name: "Trà dâu tây", recipe: "150ml trà + 40ml nước ngâm + 20ml siro + 20ml mứt + 5ml tắc + 1/2 vá dâu tây + 3 cục thạch dâu" },
+            { name: "Trà xoài", recipe: "150ml trà + 30ml nước cốt chanh dây + 50ml mứt xoài + 20ml đường + 1/2 vá xoài + 1 vá lưng 3Q" },
+            { name: "Trà dâu tằm", recipe: "150ml trà + 50ml nước ngâm + 20ml mứt + 20ml đường + 5ml tắc + 1/2 vá tằm + 6 hạt đác" },
+            { name: "Trà dứa", recipe: "150ml trà + 40gr dứa dầm + 20ml mứt + 20ml siro + 20ml đường + 5ml tắc + 6 hạt đác" },
+            { name: "Trà đào", recipe: "100ml trà + 20ml đường + 20ml siro + 20ml mứt + 5ml tắc + 3 miếng đào + 3 thạch đào" },
+            { name: "Trà vải", recipe: "100ml trà + 20ml đường + 20ml siro + 20ml mứt + 5ml tắc + 2 trái vải + 3 thạch vải" },
+            { name: "Trà mãng cầu", recipe: "150ml trà + 10ml đường + 40ml mứt + 10ml tắc + 100gr mãng cầu" },
+            { name: "Hồng trà", recipe: "180ml trà + 30ml đường<br>---<br>Kem cheese 50ml<br>Topping: 1/2 vá trân châu tươi + 5 khoai dẻo + 5 củ năng + 1 khúc bạch + 1 thạch sợi + 1 rau câu phô mai + 1 rau câu dừa sợi" },
+            { name: "TRÀ ME", recipe: "150ml trà + 40ml sốt me + 50ml đường + 1 trái me + 6 hạt đác" },
+            { name: "Milo dầm", recipe: "70ml sốt + 1 khúc bạch thú HOẶC 1 bánh flan + 1 vá lưng trân châu đen + 5 cục khoai dẻo + 5 cục củ năng" },
+            { name: "Trà sữa", recipe: "200ml cốt trà sữa<br>---<br>Topping: 1/2 vá trân châu + 5 dẻo + 5 năng + 1 cheese ball + 1 rau câu dừa sợi + 1 rau câu phô mai + 1 vá jelly + 1 khúc bạch" }
+        ];
+
+        let currentIndex = 0;
+        const cardElement = document.getElementById('flashcard');
+        const nameElement = document.getElementById('drink-name');
+        const recipeElement = document.getElementById('drink-recipe');
+        const indexElement = document.getElementById('current-index');
+        const totalElement = document.getElementById('total');
+
+        // Hàm xử lý chuỗi công thức để làm nổi bật các con số
+        function formatRecipe(text) {
+            // Regex tìm các con số (ví dụ: 45ml, 1/2, 3 trái)
+            return text.replace(/(\d+(\/\d+)?(ml|gr|g| trái| muỗng| vá| cục| hạt| viên| miếng)?)/gi, '<span class="qty">$1</span>');
+        }
+
+        function loadCard(index) {
+            cardElement.classList.remove('is-flipped'); // Luôn úp lại mặt trước khi đổi thẻ
+            
+            setTimeout(() => {
+                const item = recipes[index];
+                nameElement.textContent = item.name;
+                recipeElement.innerHTML = formatRecipe(item.recipe);
+                indexElement.textContent = index + 1;
+                totalElement.textContent = recipes.length;
+            }, 200);
+        }
+
+        function flipCard() {
+            cardElement.classList.toggle('is-flipped');
+        }
+
+        function nextCard() {
+            currentIndex = (currentIndex + 1) % recipes.length;
+            loadCard(currentIndex);
+        }
+
+        function randomCard() {
+            let newIndex;
+            do {
+                newIndex = Math.floor(Math.random() * recipes.length);
+            } while (newIndex === currentIndex); // Tránh lặp lại thẻ hiện tại
+            currentIndex = newIndex;
+            loadCard(currentIndex);
+        }
+
+        // Khởi tạo
+        totalElement.textContent = recipes.length;
+        loadCard(0);
+
+    </script>
+</body>
+</html>
